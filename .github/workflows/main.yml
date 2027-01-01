@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     paths:
+      - 'scripts/**'
+      - 'scenes/**'
       - 'export_presets.cfg'
       - '.github/workflows/main.yml'
 
