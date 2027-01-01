@@ -1,35 +1,56 @@
-name: Phase 1 - Build Algeria Spatial DB
+name: Build AlgeriaCompleteCosmos APK
 
 on:
   workflow_dispatch:
   push:
+    paths:
+      - 'export_presets.cfg'
+      - '.github/workflows/main.yml'
 
 jobs:
-  build-algeria-db:
+  build-apk:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v5
+      - name: Set up Python & Java 17
+        uses: actions/setup-java@v4
         with:
-          python-version: '3.11'
+          distribution: 'temurin'
+          java-version: '17'
 
-      - name: Install Spatial Libraries
-        run: pip install osmium shapely numpy requests
-
-      - name: Download Full Algeria OSM Map (58 Wilayas)
+      - name: Compile Full Algeria Spatial DB (58 Wilayas)
         run: |
-          mkdir -p data
+          pip install osmium
+          mkdir -p data build
           HOST="download.geofabrik.de"
           wget -q "https://${HOST}/africa/algeria-latest.osm.pbf" -O data/algeria-latest.osm.pbf
+          python3 tools/build_spatial_db.py
+          rm -f data/algeria-latest.osm.pbf
 
-      - name: Compile Algeria National Tiles Binary
-        run: python3 tools/build_spatial_db.py
+      - name: Install Godot 4.3 & Android Export Templates
+        run: |
+          GH="github.com"
+          VER="4.3-stable"
+          wget -q "https://${GH}/godotengine/godot/releases/download/${VER}/Godot_v${VER}_linux.x86_64.zip"
+          unzip -q "Godot_v${VER}_linux.x86_64.zip" && sudo mv "Godot_v${VER}_linux.x86_64" /usr/local/bin/godot4
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          wget -q "https://${GH}/godotengine/godot/releases/download/${VER}/Godot_v${VER}_export_templates.tpz"
+          unzip -q "Godot_v${VER}_export_templates.tpz" -d /tmp/tpl
+          mv /tmp/tpl/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
-      - name: Upload Compiled Spatial DB Artifact
+      - name: Configure Debug Keystore & Export APK
+        run: |
+          keytool -genkey -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          mkdir -p ~/.config/godot
+          echo 'export/android/debug_keystore = "'"$PWD"'/debug.keystore"' > ~/.config/godot/editor_settings-4.3.tres
+          echo 'export/android/debug_keystore_user = "androiddebugkey"' >> ~/.config/godot/editor_settings-4.3.tres
+          echo 'export/android/debug_keystore_pass = "android"' >> ~/.config/godot/editor_settings-4.3.tres
+          godot4 --headless --export-debug "Android" build/AlgeriaCompleteCosmos.apk
+
+      - name: Upload Ready-to-Install Android APK
         uses: actions/upload-artifact@v4
         with:
-          name: algeria-national-tiles-db
-          path: data/algeria_national_tiles.bin
+          name: AlgeriaCompleteCosmos-APK
+          path: build/AlgeriaCompleteCosmos.apk
