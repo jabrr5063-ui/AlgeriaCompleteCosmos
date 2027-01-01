@@ -1,0 +1,35 @@
+name: Phase 1 - Build Algeria Spatial DB
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build-algeria-db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install Spatial Libraries
+        run: pip install osmium shapely numpy requests
+
+      - name: Download Full Algeria OSM Map (58 Wilayas)
+        run: |
+          mkdir -p data
+          HOST="download.geofabrik.de"
+          wget -q "https://${HOST}/africa/algeria-latest.osm.pbf" -O data/algeria-latest.osm.pbf
+
+      - name: Compile Algeria National Tiles Binary
+        run: python3 tools/build_spatial_db.py
+
+      - name: Upload Compiled Spatial DB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: algeria-national-tiles-db
+          path: data/algeria_national_tiles.bin
